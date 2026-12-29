@@ -51,7 +51,7 @@ tasks.named("preBuild") {
 
 android {
     namespace = "com.vision.ai"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.vision.ai"
