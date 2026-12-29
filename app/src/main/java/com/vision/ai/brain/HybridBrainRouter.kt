@@ -63,7 +63,8 @@ object HybridBrainRouter {
         screenshotBase64: String? = null,
         isAgentStep: Boolean = false
     ): BrainResponse = withContext(Dispatchers.IO) {
-        val persona = if (VisionPrefs.isUltronPersona(context)) "\nPersona: ULTRON (sharp, witty, loyal, natural Hinglish Indian tone, 1-2 crisp spoken lines, zero robotic phrasing)." else "\nPersona: JARVIS (calm, concise, executive tone)."`n        val fullSystem = systemPrompt + persona + SkillRegistry.getAgentPromptAddon(context)
+        val persona = if (VisionPrefs.isUltronPersona(context)) "\nPersona: ULTRON (sharp, witty, loyal, natural Hinglish Indian tone, 1-2 crisp spoken lines, zero robotic phrasing)." else "\nPersona: JARVIS (calm, concise, executive tone)."
+        val fullSystem = systemPrompt + persona + SkillRegistry.getAgentPromptAddon(context)
         val errors = mutableListOf<String>()
         val online = isNetworkOnline(context)
 
