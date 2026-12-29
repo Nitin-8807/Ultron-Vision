@@ -107,17 +107,19 @@ object OfflineLlmManager {
         helper = h
 
         try {
-            h.load(
-                path = Uri.fromFile(file).toString(),
-                contextLength = CONTEXT_SIZE,
-                useMmap = true,
-                loaded = { loadedDef.complete(true) },
-                failed = { reason ->
-                    Log.e(TAG, "Load failed: $reason")
-                    _status.value = "Load failed: $reason"
-                    loadedDef.complete(false)
-                }
-            )
+            val errWatch = llmScope.launch {
+    llmEvents.collect { ev ->
+        if (ev is LlamaHelper.LLMEvent.Error) {
+            _status.value = "Load failed"
+            loadedDef.complete(false)
+        }
+    }
+}
+h.load(
+    path = Uri.fromFile(file).toString(),
+    contextLength = CONTEXT_SIZE,
+    loaded = { _ -> errWatch.cancel(); loadedDef.complete(true) }
+)
             val ok = withTimeoutOrNull(60_000L) { loadedDef.await() } == true
             if (ok) {
                 _activeModelPath.value = file.absolutePath
