@@ -124,6 +124,7 @@ fun VisionDashboardScreen(
     val skillsVersion by VisionStateHub.skillsVersion.collectAsState()
 
     var currentTab by remember { mutableStateOf(VisionTab.CORE) }
+    var showOfflineModels by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -205,6 +206,7 @@ fun VisionDashboardScreen(
             }
         }
 
+        if (showOfflineModels) { OfflineModelsSheet(palette = palette) { showOfflineModels = false }; return@Column }
         // Main Body
         Box(modifier = Modifier.weight(1f)) {
             when (currentTab) {

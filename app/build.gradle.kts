@@ -61,7 +61,7 @@ android {
         versionName = "4.0.0-jarvis-core"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += listOf("arm64-v8a")
         }
 
         vectorDrawables {
@@ -131,6 +131,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.github.ljcamargo:llamacpp-kotlin:0.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     implementation("dev.rikka.shizuku:api:13.1.5")
