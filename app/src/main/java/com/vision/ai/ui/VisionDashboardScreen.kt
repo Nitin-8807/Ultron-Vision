@@ -159,6 +159,16 @@ fun VisionDashboardScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
+                        .background(palette.primary.copy(alpha = 0.2f))
+                        .border(1.dp, palette.primary, RoundedCornerShape(12.dp))
+                        .clickable { showOfflineModels = true }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text("MODELS", color = palette.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
                         .background(if (serviceRunning) Color(0x2200E676) else Color(0x22FF5252))
                         .border(1.dp, if (serviceRunning) Color(0xFF00E676) else Color(0xFFFF5252), RoundedCornerShape(12.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
