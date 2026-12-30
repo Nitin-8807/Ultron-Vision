@@ -171,7 +171,8 @@ object ResumableModelDownloader {
     private fun resolveExtractDir(ctx: Context, spec: CuratedModelSpec): File = when (spec.id) {
         "whisper_base_int8" -> OfflinePaths.sttBaseDir(ctx)
         "whisper_small_int8" -> OfflinePaths.sttSmallDir(ctx)
-        else -> OfflinePaths.ttsKokoroDir(ctx)
+        else -> if (':' in spec.id) File(OfflinePaths.modelsRoot(ctx), spec.id.replace(':', '/'))
+        else OfflinePaths.ttsKokoroDir(ctx)
     }
 
     private fun extractTarBz2(archive: File, dest: File) {

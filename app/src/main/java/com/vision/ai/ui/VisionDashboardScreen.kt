@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -224,13 +225,15 @@ fun VisionDashboardScreen(
                 VisionTab.SETTINGS -> Column {
                     var section by remember { mutableStateOf("PHONE") }
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("PHONE", "AI", "OFFLINE", "VOICE", "LOOK").forEach { name ->
+                        listOf("PHONE", "AI", "OFFLINE", "VOICE", "DOWNLOADS", "BROWSE", "LOOK").forEach { name ->
                             CyberChip(name, palette, selected = section == name) { section = name }
                         }
                     }
                     when (section) {
                         "PHONE" -> SystemDashboardTab(context, palette, serviceRunning, notifications, onRequestRuntimePerms, onRequestBatteryExemption)
                         "OFFLINE" -> OfflineModelsSheet(palette = palette) {}
+                        "DOWNLOADS" -> DownloadsScreen(palette)
+                        "BROWSE" -> BrowseScreen(palette)
                         else -> key(section) { BrainVoiceTab(context, palette, scope, section) }
                     }
                 }
@@ -625,6 +628,31 @@ private fun BrainVoiceTab(
         }
 
         // Offline Hyper-Realistic Neural Voice (Supertonic 3)
+        if (section == "VOICE") GlassCard(palette) {
+            SectionHeader("Kokoro Voice", palette)
+            var dir by remember { mutableStateOf(com.vision.ai.models.ModelHub.selected(context, "tts_dir")) }
+            val kokoro = com.vision.ai.offline.OfflinePaths.ttsKokoroDir(context)
+            val dlState by com.vision.ai.offline.ResumableModelDownloader.state.collectAsState()
+            if (kokoro.walkTopDown().none { it.name == "voices.bin" }) {
+                Button(onClick = {
+                    val spec = com.vision.ai.offline.OfflineModelCatalog.VOICE_MODELS.first { it.id == "kokoro_82m_int8" }
+                    com.vision.ai.offline.ResumableModelDownloader.start(context, spec) {}
+                }) { Text("DOWNLOAD KOKORO (130 MB)") }
+                Text(dlState.message, color = palette.textMuted, fontSize = 11.sp)
+            } else {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Hindi F" to "31", "Hindi M" to "33", "English M" to "11").forEach { (label, sid) ->
+                        CyberChip(label, palette, selected = dir == kokoro.path && com.vision.ai.models.ModelHub.selected(context, "tts_sid") == sid) {
+                            com.vision.ai.models.ModelHub.select(context, "tts_sid", sid)
+                            com.vision.ai.models.ModelHub.select(context, "tts_dir", kokoro.path)
+                            dir = kokoro.path
+                            VisionVoicePipeline.speak(context, "Kokoro voice ready.")
+                        }
+                    }
+                }
+            }
+            if (dir.isNotEmpty()) TextButton(onClick = { com.vision.ai.models.ModelHub.select(context, "tts_dir", ""); dir = "" }) { Text("SUPERTONIC PAR WAPAS") }
+        }
         if (section == "VOICE") GlassCard(palette, borderColor = Color(0x6600E676)) {
             SectionHeader("Offline Neural Voice (Supertonic 3 • 24 kHz)", palette, "Hindi + English, 10 studio voices, 100% offline after download")
             Text(dlStatus, color = if (neuralReady) Color(0xFF00E676) else Color(0xFFFFC107), fontSize = 12.sp)

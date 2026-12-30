@@ -76,6 +76,9 @@ object OfflineLlmManager {
                 )
             } ?: emptyList()
         _localModels.value = list
+        ctx.getSharedPreferences("vision_llm", Context.MODE_PRIVATE).getString("loading", null)?.let {
+            if (!_isBusy.value) _status.value = "Pichhli baar $it load karte waqt app band ho gaya tha"
+        }
     }
 
     /** Safely unloads previous llama.cpp native context & frees RAM before loading another. */
@@ -122,6 +125,8 @@ object OfflineLlmManager {
 
         _status.value = "Loading ${file.name} (ctx=$CONTEXT_SIZE)..."
         val loadedDef = CompletableDeferred<Boolean>()
+        val mark = ctx.getSharedPreferences("vision_llm", Context.MODE_PRIVATE)
+        mark.edit().putString("loading", file.name).commit()
         val h = LlamaHelper(ctx.applicationContext.contentResolver, llmScope, llmEvents)
         helper = h
 
@@ -137,6 +142,8 @@ object OfflineLlmManager {
 h.load(
     path = Uri.fromFile(file).toString(),
     contextLength = CONTEXT_SIZE,
+    useMmap = true,
+    failed = { why -> _status.value = "Load failed: $why"; loadedDef.complete(false) },
     loaded = { _ -> errWatch.cancel(); loadedDef.complete(true) }
 )
             val ok = withTimeoutOrNull(60_000L) { loadedDef.await() } == true
@@ -160,6 +167,7 @@ h.load(
             refreshLocalLibrary(ctx)
             false
         } finally {
+            mark.edit().remove("loading").apply()
             _isBusy.value = false
         }
     }

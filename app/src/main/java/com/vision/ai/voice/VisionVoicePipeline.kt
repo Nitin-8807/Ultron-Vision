@@ -87,6 +87,14 @@ object VisionVoicePipeline {
         val useNeural = VisionPrefs.getNeuralVoiceEnabled(appCtx) &&
             OfflineNeuralTtsManager.isModelReady(appCtx)
 
+        if (com.vision.ai.models.DownloadedVoice.dir(appCtx) != null) {
+            speakJob = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                if (com.vision.ai.models.DownloadedVoice.speak(appCtx, clean)) onComplete?.invoke()
+                else com.vision.ai.models.ModelHub.select(appCtx, "tts_dir", "")
+            }
+            return
+        }
+
         if (useNeural) {
             speakJob = scope.launch {
                 val ok = OfflineNeuralTtsManager.speakBlocking(
@@ -130,6 +138,7 @@ object VisionVoicePipeline {
     }
 
     fun stopSpeaking() {
+        com.vision.ai.models.DownloadedVoice.stop()
         speakJob?.cancel()
         speakJob = null
         OfflineNeuralTtsManager.stop()

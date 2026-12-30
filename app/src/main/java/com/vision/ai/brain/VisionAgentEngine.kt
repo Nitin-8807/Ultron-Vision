@@ -104,6 +104,17 @@ Rules:
             return
         }
 
+        // Fixed phone-control phrases work with no internet and no model.
+        com.vision.ai.control.OfflineCommands.parse(goal)?.let { steps ->
+            activeJob?.cancel()
+            activeJob = scope.launch {
+                val reply = com.vision.ai.control.OfflineRunner.run(appCtx, steps)
+                VisionStateHub.setLastResponse(reply)
+                VisionVoicePipeline.speak(appCtx, reply)
+            }
+            return
+        }
+
         // Instant skill shortcut (parallel execution: act + speak immediately)
         val instant = SkillRegistry.tryExecuteInstant(appCtx, goal)
         if (instant != null && instant.handled) {

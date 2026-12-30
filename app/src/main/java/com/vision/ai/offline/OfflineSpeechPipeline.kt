@@ -109,7 +109,8 @@ object OfflineSpeechPipeline {
             } catch (_: Throwable) {}
         }
         if (stt == null) {
-            val targetDir = if (useSmallWhisper && isWhisperSmallReady(appCtx)) OfflinePaths.sttSmallDir(appCtx) else OfflinePaths.sttBaseDir(appCtx)
+            val chosen = File(com.vision.ai.models.ModelHub.selected(appCtx, "stt_dir"))
+            val targetDir = if (chosen.isDirectory) chosen else if (useSmallWhisper && isWhisperSmallReady(appCtx)) OfflinePaths.sttSmallDir(appCtx) else OfflinePaths.sttBaseDir(appCtx)
             findWhisperFiles(targetDir)?.let { (enc, dec, tok) ->
                 try {
                     stt = OfflineRecognizer(
