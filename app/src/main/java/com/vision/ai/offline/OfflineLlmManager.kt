@@ -45,7 +45,14 @@ object OfflineLlmManager {
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
-    private var llmScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Without a handler, a native-library Error inside the loader coroutine kills the app.
+    private fun newScope() = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, t ->
+            Log.e(TAG, "llama.cpp failed", t)
+            _status.value = "Load failed: ${t.javaClass.simpleName}: ${t.message}"
+            _isBusy.value = false
+        })
+    private var llmScope = newScope()
     private var llmEvents = MutableSharedFlow<LlamaHelper.LLMEvent>(
         extraBufferCapacity = 128,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
@@ -84,7 +91,7 @@ object OfflineLlmManager {
             }
         }
         try { llmScope.cancel() } catch (_: Exception) {}
-        llmScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        llmScope = newScope()
         llmEvents = MutableSharedFlow(extraBufferCapacity = 128, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         System.gc()
         _status.value = "Model unloaded (RAM freed)"
@@ -94,6 +101,18 @@ object OfflineLlmManager {
     suspend fun loadModel(ctx: Context, file: File): Boolean = withContext(Dispatchers.IO) {
         if (!file.exists() || !file.name.endsWith(".gguf", true)) {
             _status.value = "Invalid .gguf file"
+            return@withContext false
+        }
+        val magic = ByteArray(4)
+        val isGguf = runCatching { file.inputStream().use { it.read(magic) == 4 && String(magic) == "GGUF" } }.getOrDefault(false)
+        if (!isGguf) {
+            _status.value = "Ye GGUF model nahi hai, ya file adhoori hai"
+            return@withContext false
+        }
+        val mem = android.app.ActivityManager.MemoryInfo()
+        ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mem)
+        if (file.length() > mem.availMem * 8 / 10) {
+            _status.value = "RAM kam hai: model ${file.length() / 1048576} MB, free ${mem.availMem / 1048576} MB. Chhota model lo."
             return@withContext false
         }
         // CRITICAL 6GB RAM SAFETY: free old model completely before loading new one!

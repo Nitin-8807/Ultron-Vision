@@ -9,6 +9,9 @@ import com.vision.ai.control.VisionNotificationService
 import com.vision.ai.core.AgentState
 import com.vision.ai.core.VisionMemory
 import com.vision.ai.core.VisionStateHub
+import com.vision.ai.daily.DailyCommand
+import com.vision.ai.daily.DailyCommands
+import com.vision.ai.daily.DailyParser
 import com.vision.ai.skills.LocalFileSearch
 import com.vision.ai.skills.SkillRegistry
 import com.vision.ai.voice.VisionVoicePipeline
@@ -87,6 +90,19 @@ Rules:
         if (goal.isEmpty()) return
         val appCtx = context.applicationContext
         VisionMemory.addMessage(appCtx, "user", goal)
+
+        // Stop, reminders and tasks work offline and come first.
+        DailyParser.parse(goal)?.let { cmd ->
+            if (cmd is DailyCommand.Stop) {
+                cancel(appCtx)
+                return
+            }
+            val reply = DailyCommands.run(appCtx, cmd)
+            VisionStateHub.setLastResponse(reply)
+            VisionMemory.addMessage(appCtx, "assistant", reply)
+            VisionVoicePipeline.speak(appCtx, reply)
+            return
+        }
 
         // Instant skill shortcut (parallel execution: act + speak immediately)
         val instant = SkillRegistry.tryExecuteInstant(appCtx, goal)

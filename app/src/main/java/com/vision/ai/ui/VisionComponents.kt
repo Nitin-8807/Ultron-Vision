@@ -28,7 +28,7 @@ fun GlassCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(androidx.compose.foundation.shape.CutCornerShape(14.dp))
             .background(
                 Brush.linearGradient(
                     listOf(
@@ -47,7 +47,7 @@ fun GlassCard(
                         palette.secondary.copy(alpha = 0.08f)
                     )
                 ),
-                shape = RoundedCornerShape(22.dp)
+                shape = androidx.compose.foundation.shape.CutCornerShape(14.dp)
             )
             .padding(14.dp),
         content = content

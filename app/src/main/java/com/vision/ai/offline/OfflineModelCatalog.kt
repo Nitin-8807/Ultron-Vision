@@ -93,15 +93,6 @@ object OfflineModelCatalog {
             approxSizeMb = 610L,
             kind = ModelKind.STT_ARCHIVE,
             recommendedFor6Gb = false
-        ),
-        CuratedModelSpec(
-            id = "kokoro_82m_int8",
-            title = "Kokoro-82M INT8 (Neural TTS)",
-            subtitle = "Natural 24kHz multi-lang streaming voice",
-            fileName = "kokoro-int8-multi-lang-v1_0.tar.bz2",
-            url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
-            approxSizeMb = 130L,
-            kind = ModelKind.TTS_ARCHIVE
         )
     )
 

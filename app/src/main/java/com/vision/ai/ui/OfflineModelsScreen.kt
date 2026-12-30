@@ -114,7 +114,7 @@ fun OfflineModelsSheet(
 
         // Offline Voice Stack (Silero VAD + Whisper Base/Small + Kokoro-82M)
         GlassCard(palette) {
-            SectionHeader("Offline Voice Stack (Sherpa-ONNX)", palette, "VAD Barge-In • Whisper STT • Kokoro-82M TTS")
+            SectionHeader("Offline Voice Stack (Sherpa-ONNX)", palette, "VAD Barge-In • Whisper STT")
             OfflineModelCatalog.VOICE_MODELS.forEach { spec ->
                 val ready = when (spec.id) {
                     "silero_vad_v5" -> vadReady

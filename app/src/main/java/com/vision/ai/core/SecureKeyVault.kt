@@ -21,7 +21,6 @@ object SecureKeyVault {
 
     const val KEY_GEMINI = "gemini_api_key"
     const val KEY_OPENAI_COMPAT = "openai_compat_key"
-    const val KEY_LOCAL_VLM_TOKEN = "local_vlm_token"
     const val KEY_GITHUB_TOKEN = "github_token"
 
     private fun getOrCreateKey(): SecretKey {

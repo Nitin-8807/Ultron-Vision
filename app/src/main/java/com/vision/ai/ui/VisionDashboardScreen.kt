@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -97,9 +98,7 @@ import java.util.Locale
 private enum class VisionTab(val label: String) {
     CORE("CORE"),
     AGENT("AGENT"),
-    BRAIN("BRAIN"),
-    MODELS("MODELS"),
-    SYSTEM("SYSTEM")
+    SETTINGS("SETTINGS")
 }
 
 @Composable
@@ -184,9 +183,7 @@ fun VisionDashboardScreen(
                 val icon = when (tab) {
                     VisionTab.CORE -> Icons.Default.AutoAwesome
                     VisionTab.AGENT -> Icons.Default.Psychology
-                    VisionTab.BRAIN -> Icons.Default.Memory
-                    VisionTab.MODELS -> Icons.Default.Download
-                    VisionTab.SYSTEM -> Icons.Default.Settings
+                    VisionTab.SETTINGS -> Icons.Default.Settings
                 }
                 Column(
                     modifier = Modifier
@@ -224,20 +221,19 @@ fun VisionDashboardScreen(
                     stepLogs = stepLogs,
                     skillsVersion = skillsVersion
                 )
-                VisionTab.MODELS -> OfflineModelsSheet(palette = palette) { currentTab = VisionTab.CORE }
-                VisionTab.BRAIN -> BrainVoiceTab(
-                    context = context,
-                    palette = palette,
-                    scope = scope
-                )
-                VisionTab.SYSTEM -> SystemDashboardTab(
-                    context = context,
-                    palette = palette,
-                    serviceRunning = serviceRunning,
-                    notifications = notifications,
-                    onRequestRuntimePerms = onRequestRuntimePerms,
-                    onRequestBatteryExemption = onRequestBatteryExemption
-                )
+                VisionTab.SETTINGS -> Column {
+                    var section by remember { mutableStateOf("PHONE") }
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("PHONE", "AI", "OFFLINE", "VOICE", "LOOK").forEach { name ->
+                            CyberChip(name, palette, selected = section == name) { section = name }
+                        }
+                    }
+                    when (section) {
+                        "PHONE" -> SystemDashboardTab(context, palette, serviceRunning, notifications, onRequestRuntimePerms, onRequestBatteryExemption)
+                        "OFFLINE" -> OfflineModelsSheet(palette = palette) {}
+                        else -> key(section) { BrainVoiceTab(context, palette, scope, section) }
+                    }
+                }
             }
         }
     }
@@ -587,15 +583,14 @@ private fun AgentSkillsTab(
 private fun BrainVoiceTab(
     context: Context,
     palette: com.vision.ai.core.HudThemePalette,
-    scope: kotlinx.coroutines.CoroutineScope
+    scope: kotlinx.coroutines.CoroutineScope,
+    section: String
 ) {
     var geminiKey by remember { mutableStateOf(SecureKeyVault.get(context, SecureKeyVault.KEY_GEMINI)) }
     var geminiModel by remember { mutableStateOf(VisionPrefs.getGeminiModel(context)) }
     var openAiKey by remember { mutableStateOf(SecureKeyVault.get(context, SecureKeyVault.KEY_OPENAI_COMPAT)) }
     var openAiUrl by remember { mutableStateOf(VisionPrefs.getOpenAiUrl(context)) }
     var openAiModel by remember { mutableStateOf(VisionPrefs.getOpenAiModel(context)) }
-    var localUrl by remember { mutableStateOf(VisionPrefs.getLocalVlmUrl(context)) }
-    var localModel by remember { mutableStateOf(VisionPrefs.getLocalVlmModel(context)) }
     var githubToken by remember { mutableStateOf(SecureKeyVault.get(context, SecureKeyVault.KEY_GITHUB_TOKEN)) }
     var forceOffline by remember { mutableStateOf(VisionPrefs.isForceOffline(context)) }
 
@@ -614,8 +609,8 @@ private fun BrainVoiceTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // 7-Color Open-Source Merged HUD Themes
-        GlassCard(palette) {
-            SectionHeader("HUD Color Theme (Merged Presets)", palette)
+        if (section == "LOOK") GlassCard(palette) {
+            SectionHeader("HUD Colour", palette)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -630,7 +625,7 @@ private fun BrainVoiceTab(
         }
 
         // Offline Hyper-Realistic Neural Voice (Supertonic 3)
-        GlassCard(palette, borderColor = Color(0x6600E676)) {
+        if (section == "VOICE") GlassCard(palette, borderColor = Color(0x6600E676)) {
             SectionHeader("Offline Neural Voice (Supertonic 3 • 24 kHz)", palette, "Hindi + English, 10 studio voices, 100% offline after download")
             Text(dlStatus, color = if (neuralReady) Color(0xFF00E676) else Color(0xFFFFC107), fontSize = 12.sp)
             if (downloading) {
@@ -727,7 +722,7 @@ private fun BrainVoiceTab(
         }
 
         // Hybrid Brain Router & Encrypted Key Vault
-        GlassCard(palette) {
+        if (section == "AI") GlassCard(palette) {
             SectionHeader("Hybrid Brain Router (Encrypted Vault)", palette, "Android Keystore AES-256-GCM")
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Force Offline Mode", color = palette.textPrimary, fontSize = 13.sp)
@@ -745,8 +740,6 @@ private fun BrainVoiceTab(
             VaultField("OpenAI-Compat Key (OpenRouter/NVIDIA)", openAiKey, palette, true) { openAiKey = it }
             VaultField("OpenAI-Compat URL", openAiUrl, palette, false) { openAiUrl = it }
             VaultField("OpenAI-Compat Model", openAiModel, palette, false) { openAiModel = it }
-            VaultField("Local VLM URL (Ollama/llama.cpp)", localUrl, palette, false) { localUrl = it }
-            VaultField("Local VLM Model", localModel, palette, false) { localModel = it }
             VaultField("Optional GitHub Token (Private Skills)", githubToken, palette, true) { githubToken = it }
 
             Spacer(Modifier.height(10.dp))
@@ -757,8 +750,6 @@ private fun BrainVoiceTab(
                     SecureKeyVault.put(context, SecureKeyVault.KEY_OPENAI_COMPAT, openAiKey)
                     VisionPrefs.setOpenAiUrl(context, openAiUrl)
                     VisionPrefs.setOpenAiModel(context, openAiModel)
-                    VisionPrefs.setLocalVlmUrl(context, localUrl)
-                    VisionPrefs.setLocalVlmModel(context, localModel)
                     SecureKeyVault.put(context, SecureKeyVault.KEY_GITHUB_TOKEN, githubToken)
                     Toast.makeText(context, "Encrypted Vault & Router Saved!", Toast.LENGTH_SHORT).show()
                 },
@@ -946,12 +937,16 @@ private fun SystemDashboardTab(
         }
 
         GlassCard(palette, borderColor = palette.primary.copy(alpha = 0.2f)) {
-            SectionHeader("ULTRON Controls (Orb • Cursor • Persona)", palette)
-            Text(
-                "Floating Orb, Holographic Cursor, Camera Vision & ULTRON sarcastic Hinglish persona active! Magisk module ready at magisk-module/.",
-                color = palette.textMuted,
-                fontSize = 11.sp
-            )
+            SectionHeader("Assistant", palette)
+            var orb by remember { mutableStateOf(VisionPrefs.isFloatingOrbEnabled(context)) }
+            var cursor by remember { mutableStateOf(VisionPrefs.isHoloCursorEnabled(context)) }
+            var ultron by remember { mutableStateOf(VisionPrefs.isUltronPersona(context)) }
+            TriggerToggle("Floating orb", orb) {
+                orb = it; VisionPrefs.setFloatingOrbEnabled(context, it)
+                if (it) com.vision.ai.ui.VisionFloatingOrb.show(context) else com.vision.ai.ui.VisionFloatingOrb.hide()
+            }
+            TriggerToggle("Tap cursor", cursor) { cursor = it; VisionPrefs.setHoloCursorEnabled(context, it) }
+            TriggerToggle("Witty Hinglish persona", ultron) { ultron = it; VisionPrefs.setUltronPersona(context, it) }
         }
         Spacer(Modifier.height(12.dp))
     }
