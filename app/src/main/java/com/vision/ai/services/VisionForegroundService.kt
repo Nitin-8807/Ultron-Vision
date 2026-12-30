@@ -81,6 +81,7 @@ class VisionForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startSilentForeground()
         VisionStateHub.setServiceRunning(true); if (com.vision.ai.core.VisionPrefs.isFloatingOrbEnabled(this)) com.vision.ai.ui.VisionFloatingOrb.show(this)
+        com.vision.ai.voice.HandsFree.startIfEnabled(this)
         return START_STICKY
     }
 

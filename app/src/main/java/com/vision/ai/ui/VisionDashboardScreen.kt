@@ -969,6 +969,11 @@ private fun SystemDashboardTab(
             var orb by remember { mutableStateOf(VisionPrefs.isFloatingOrbEnabled(context)) }
             var cursor by remember { mutableStateOf(VisionPrefs.isHoloCursorEnabled(context)) }
             var ultron by remember { mutableStateOf(VisionPrefs.isUltronPersona(context)) }
+            var handsFree by remember { mutableStateOf(VisionPrefs.isWakeWordEnabled(context)) }
+            TriggerToggle("Bina tap ke suno (\"Vision\" bolo)", handsFree) {
+                handsFree = it; VisionPrefs.setWakeWordEnabled(context, it)
+                if (it) com.vision.ai.voice.HandsFree.start(context) else com.vision.ai.voice.HandsFree.stop()
+            }
             TriggerToggle("Floating orb", orb) {
                 orb = it; VisionPrefs.setFloatingOrbEnabled(context, it)
                 if (it) com.vision.ai.ui.VisionFloatingOrb.show(context) else com.vision.ai.ui.VisionFloatingOrb.hide()

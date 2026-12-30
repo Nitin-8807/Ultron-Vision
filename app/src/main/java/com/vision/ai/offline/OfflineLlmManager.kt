@@ -61,6 +61,8 @@ object OfflineLlmManager {
     private var genJob: Job? = null
     private val history = ArrayDeque<Pair<String, String>>() // last 8 turns
 
+    private var appCtx: Context? = null
+
     fun refreshLocalLibrary(ctx: Context) {
         val dir = OfflinePaths.llmDir(ctx)
         val active = _activeModelPath.value
@@ -77,12 +79,14 @@ object OfflineLlmManager {
             } ?: emptyList()
         _localModels.value = list
         ctx.getSharedPreferences("vision_llm", Context.MODE_PRIVATE).getString("loading", null)?.let {
-            if (!_isBusy.value) _status.value = "Pichhli baar $it load karte waqt app band ho gaya tha"
+            if (!_isBusy.value && _status.value == "No offline LLM loaded") _status.value = "Pichhli baar $it load karte waqt app band ho gaya tha"
         }
     }
 
     /** Safely unloads previous llama.cpp native context & frees RAM before loading another. */
     suspend fun unload(ctx: Context? = null) = withContext(Dispatchers.IO) {
+        val main = ctx?.applicationContext ?: appCtx
+        if (!LlmProcess.isWorker() && main != null && _activeModelPath.value != null) LlmProcess.call(main, "unload", null)
         stopGeneration()
         val old = helper
         helper = null
@@ -105,6 +109,18 @@ object OfflineLlmManager {
         if (!file.exists() || !file.name.endsWith(".gguf", true)) {
             _status.value = "Invalid .gguf file"
             return@withContext false
+        }
+        if (!LlmProcess.isWorker()) {
+            appCtx = ctx.applicationContext
+            _isBusy.value = true
+            _status.value = "Loading ${file.name}..."
+            val res = LlmProcess.call(ctx, "load", file.path)
+            val ok = res?.getBoolean("ok") == true
+            _activeModelPath.value = if (ok) file.path else null
+            _status.value = res?.getString("status") ?: "Load failed: ${LlmProcess.deathReason(ctx)}"
+            _isBusy.value = false
+            refreshLocalLibrary(ctx)
+            return@withContext ok
         }
         val magic = ByteArray(4)
         val isGguf = runCatching { file.inputStream().use { it.read(magic) == 4 && String(magic) == "GGUF" } }.getOrDefault(false)
@@ -235,6 +251,19 @@ h.load(
         onToken: (String) -> Unit,
         onSentence: (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
+        val main = appCtx
+        if (!LlmProcess.isWorker() && main != null) {
+            if (_activeModelPath.value == null) return@withContext ""
+            val res = LlmProcess.call(main, "generate", userText, android.os.Bundle().apply { putString("system", systemPrompt) })
+            if (res == null) {
+                _activeModelPath.value = null
+                _status.value = "Model ruk gaya: ${LlmProcess.deathReason(main)}"
+                return@withContext ""
+            }
+            val text = res.getString("text").orEmpty()
+            if (text.isNotBlank()) { onToken(text); onSentence(text) }
+            return@withContext text
+        }
         val h = helper ?: return@withContext ""
         val modelName = _activeModelPath.value?.substringAfterLast('/')?.lowercase().orEmpty()
         val prompt = buildPrompt(modelName, systemPrompt, userText)

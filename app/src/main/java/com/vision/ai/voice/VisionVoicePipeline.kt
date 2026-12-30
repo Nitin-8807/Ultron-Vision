@@ -87,6 +87,7 @@ object VisionVoicePipeline {
         val useNeural = VisionPrefs.getNeuralVoiceEnabled(appCtx) &&
             OfflineNeuralTtsManager.isModelReady(appCtx)
 
+        lastSpoken = clean
         if (com.vision.ai.models.DownloadedVoice.dir(appCtx) != null) {
             speakJob = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 if (com.vision.ai.models.DownloadedVoice.speak(appCtx, clean)) onComplete?.invoke()
@@ -152,9 +153,14 @@ object VisionVoicePipeline {
     fun startListening(
         context: Context,
         onResult: (String) -> Unit,
-        onError: (String) -> Unit = {}
+        onError: (String) -> Unit = {},
+        bargeIn: Boolean = true
     ) {
-        stopSpeaking() // Freefall barge-in
+        if (bargeIn) stopSpeaking()
+        if (HandsFree.running) {
+            HandsFree.listenOnce(onResult)
+            return
+        } // Freefall barge-in
         val appCtx = context.applicationContext
         mainHandler.post {
             try {
@@ -181,11 +187,13 @@ object VisionVoicePipeline {
                         override fun onBufferReceived(buffer: ByteArray?) {}
 
                         override fun onEndOfSpeech() {
+                            muteBeep(appCtx)
                             VisionStateHub.setVoiceAmplitude(0f)
                             VisionStateHub.setAgentState(AgentState.THINKING, "PROCESSING...")
                         }
 
                         override fun onError(error: Int) {
+                            muteBeep(appCtx)
                             VisionStateHub.setVoiceAmplitude(0f)
                             val msg = when (error) {
                                 SpeechRecognizer.ERROR_NO_MATCH -> "No speech heard."
@@ -225,12 +233,37 @@ object VisionVoicePipeline {
                         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     }
                 }
+                muteBeep(appCtx)
                 speechRecognizer?.startListening(intent)
             } catch (e: Exception) {
                 VisionStateHub.setAgentState(AgentState.IDLE, "VISION READY")
                 onError("Mic start failed: ${e.message}")
             }
         }
+    }
+
+    /** Speech playback must not be heard as a command. */
+    @Volatile var quietUntil = 0L
+    @Volatile var lastSpoken = ""
+
+    private val beepStreams = intArrayOf(
+        android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.STREAM_SYSTEM,
+        android.media.AudioManager.STREAM_NOTIFICATION
+    )
+    private var unmute: Runnable? = null
+
+    // The recognizer's beep cannot be disabled, so its streams are muted briefly around it.
+    private fun muteBeep(c: Context) {
+        val am = c.getSystemService(android.media.AudioManager::class.java)
+        unmute?.let { mainHandler.removeCallbacks(it) } ?: beepStreams.forEach {
+            runCatching { am.adjustStreamVolume(it, android.media.AudioManager.ADJUST_MUTE, 0) }
+        }
+        val r = Runnable {
+            beepStreams.forEach { runCatching { am.adjustStreamVolume(it, android.media.AudioManager.ADJUST_UNMUTE, 0) } }
+            unmute = null
+        }
+        unmute = r
+        mainHandler.postDelayed(r, 900)
     }
 
     fun stopListening() {

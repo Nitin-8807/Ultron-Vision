@@ -63,6 +63,8 @@
 
         <receiver android:name=".daily.ReminderReceiver" android:exported="false" />
 
+        <provider android:name=".offline.LlmProvider" android:authorities="${applicationId}.llm" android:exported="false" android:process=":llm" />
+
         <service android:name=".services.VisionForegroundService" android:exported="false"
             android:foregroundServiceType="specialUse|microphone">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

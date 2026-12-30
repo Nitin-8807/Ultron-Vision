@@ -111,7 +111,37 @@ kotlin {
     }
 }
 
+// Fast Hindi voice shipped inside the APK.
+val bundleVoice by tasks.registering {
+    val dir = file("src/main/assets/voice")
+    val name = "vits-piper-hi_IN-rohan-medium"
+    doLast {
+        if (dir.resolve("$name/tokens.txt").exists()) return@doLast
+        dir.mkdirs()
+        val archive = temporaryDir.resolve("voice.tar.bz2")
+        uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$name.tar.bz2").toURL()
+            .openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+        check(ProcessBuilder("tar", "-xjf", archive.path, "-C", dir.path).inheritIO().start().waitFor() == 0) { "voice unpack failed" }
+    }
+}
+// Offline speech recognition for hands-free listening.
+val bundleVosk by tasks.registering {
+    val dir = file("src/main/assets/vosk")
+    doLast {
+        for (name in listOf("vosk-model-small-en-in-0.4", "vosk-model-small-hi-0.22")) {
+            if (dir.resolve("$name/am").exists()) continue
+            val zip = temporaryDir.resolve("$name.zip")
+            uri("https://alphacephei.com/vosk/models/$name.zip").toURL()
+                .openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+            copy { from(zipTree(zip)); into(dir) }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(bundleVoice, bundleVosk) }
+
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation(files("libs/sherpa-onnx-$sherpaVersion.aar"))
     implementation("org.apache.commons:commons-compress:1.27.1")
 

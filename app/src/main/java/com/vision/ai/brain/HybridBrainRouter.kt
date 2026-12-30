@@ -70,7 +70,7 @@ object HybridBrainRouter {
             if (geminiKey.isNotBlank()) {
                 val start = System.currentTimeMillis()
                 try {
-                    val raw = callGemini(geminiKey, VisionPrefs.getGeminiModel(context), fullSystem, prompt, screenshotBase64)
+                    val raw = callGeminiResilient(geminiKey, VisionPrefs.getGeminiModel(context), fullSystem, prompt, screenshotBase64)
                     val parsed = extractJsonStrict(raw)
                     val ms = System.currentTimeMillis() - start
                     VisionStateHub.setActiveBrain(BrainMode.ONLINE_GEMINI)
@@ -161,6 +161,42 @@ object HybridBrainRouter {
         }
         BrainResponse(instant != null, fallbackJson, BrainMode.OFFLINE_RULES, 0L, if (instant == null) errors.joinToString(" | ") else null)
     }
+
+    /**
+     * A busy or unavailable model must not end a half-done task: try backup models,
+     * then wait and go round again. The agent keeps its step and history meanwhile.
+     */
+    private suspend fun callGeminiResilient(
+        apiKey: String, model: String, systemPrompt: String, userPrompt: String, imageBase64: String?
+    ): String {
+        val models = listOf(model, "gemini-flash-lite-latest", "gemini-flash-latest").distinct()
+        var last: Exception? = null
+        for (wait in longArrayOf(0L, 3_000L, 10_000L)) {
+            if (wait > 0) {
+                VisionStateHub.setAgentState(com.vision.ai.core.AgentState.THINKING, "Gemini busy • dobara try")
+                kotlinx.coroutines.delay(wait)
+            }
+            for (m in models) {
+                try {
+                    return callGemini(apiKey, m, systemPrompt, userPrompt, imageBase64)
+                } catch (e: java.io.IOException) {
+                    last = e
+                } catch (e: IllegalStateException) {
+                    // A wrong key or a bad request will not fix itself.
+                    if (RETRYABLE.none { e.message.orEmpty().startsWith("HTTP $it") }) throw e
+                    last = e
+                }
+            }
+        }
+        val reason = last?.message.orEmpty()
+        throw IllegalStateException(when {
+            reason.startsWith("HTTP 429") -> "Gemini ki free limit khatam ho gayi hai. Thodi der baad try karo."
+            reason.startsWith("HTTP 5") -> "Gemini abhi busy hai. Thodi der baad try karo."
+            else -> "Gemini se connect nahi ho paya: ${reason.take(80)}"
+        })
+    }
+
+    private val RETRYABLE = listOf(404, 429, 500, 502, 503, 504)
 
     private fun callGemini(
         apiKey: String,

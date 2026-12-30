@@ -86,7 +86,9 @@ object DownloadedVoice {
 
     fun dir(c: Context): File? = ModelHub.selected(c, "tts_dir").takeIf { it.isNotEmpty() }?.let(::File)?.takeIf { it.isDirectory }
 
-    fun stop() { runCatching { track?.pause(); track?.flush() } }
+    @Volatile private var stopped = false
+
+    fun stop() { stopped = true; com.vision.ai.voice.VisionVoicePipeline.quietUntil = 0L; runCatching { track?.pause(); track?.flush() } }
 
     @Synchronized
     fun speak(c: Context, text: String): Boolean = runCatching {
@@ -111,17 +113,25 @@ object DownloadedVoice {
             loaded = root.path
         }
         val sid = ModelHub.selected(c, "tts_sid").toIntOrNull() ?: 0
-        val audio = tts!!.generate(text = text, sid = sid, speed = 1.0f)
-        val t = AudioTrack(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build(),
-            AudioFormat.Builder().setSampleRate(audio.sampleRate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
-            audio.samples.size * 4, AudioTrack.MODE_STATIC, 0
-        )
-        track?.release()
-        track = t
-        t.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
-        t.play()
+        stopped = false
+        for (part in text.split(Regex("(?<=[.?!।\\n])\\s*")).filter { it.isNotBlank() }) {
+            val audio = tts!!.generate(text = part, sid = sid, speed = 1.0f)
+            if (stopped) break
+            val ms = audio.samples.size * 1000L / audio.sampleRate
+            val t = AudioTrack(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build(),
+                AudioFormat.Builder().setSampleRate(audio.sampleRate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                audio.samples.size * 4, AudioTrack.MODE_STATIC, 0
+            )
+            track?.release()
+            track = t
+            t.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
+            com.vision.ai.voice.VisionVoicePipeline.quietUntil = System.currentTimeMillis() + ms + 500
+            t.play()
+            var left = ms
+            while (left > 0 && !stopped) { Thread.sleep(50); left -= 50 }
+        }
         true
     }.getOrDefault(false)
 }
