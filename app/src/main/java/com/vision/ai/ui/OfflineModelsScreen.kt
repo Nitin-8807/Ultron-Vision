@@ -67,18 +67,12 @@ fun OfflineModelsSheet(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xF5030712))
-            .padding(14.dp)
+            .background(Color.Transparent)
+            .padding(vertical = 4.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("OFFLINE MODELS", color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("100% On-Device • 6GB RAM Optimized", color = palette.textMuted, fontSize = 10.sp)
-            }
-            TextButton(onClick = onClose) { Text("CLOSE", color = palette.primary, fontWeight = FontWeight.Bold) }
-        }
+        Text("100% On-Device Model Hub • 6GB RAM Optimized", color = palette.textMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
 
         // Active Brain Status
         GlassCard(palette, borderColor = if (activePath != null) Color(0xFF00E676) else palette.primary.copy(0.3f)) {

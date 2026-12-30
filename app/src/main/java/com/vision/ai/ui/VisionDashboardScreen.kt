@@ -98,6 +98,7 @@ private enum class VisionTab(val label: String) {
     CORE("CORE"),
     AGENT("AGENT"),
     BRAIN("BRAIN"),
+    MODELS("MODELS"),
     SYSTEM("SYSTEM")
 }
 
@@ -124,8 +125,6 @@ fun VisionDashboardScreen(
     val skillsVersion by VisionStateHub.skillsVersion.collectAsState()
 
     var currentTab by remember { mutableStateOf(VisionTab.CORE) }
-    var showOfflineModels by remember { mutableStateOf(false) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -159,16 +158,6 @@ fun VisionDashboardScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(palette.primary.copy(alpha = 0.2f))
-                        .border(1.dp, palette.primary, RoundedCornerShape(12.dp))
-                        .clickable { showOfflineModels = true }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text("MODELS", color = palette.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
                         .background(if (serviceRunning) Color(0x2200E676) else Color(0x22FF5252))
                         .border(1.dp, if (serviceRunning) Color(0xFF00E676) else Color(0xFFFF5252), RoundedCornerShape(12.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -196,27 +185,26 @@ fun VisionDashboardScreen(
                     VisionTab.CORE -> Icons.Default.AutoAwesome
                     VisionTab.AGENT -> Icons.Default.Psychology
                     VisionTab.BRAIN -> Icons.Default.Memory
+                    VisionTab.MODELS -> Icons.Default.Download
                     VisionTab.SYSTEM -> Icons.Default.Settings
                 }
-                Row(
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface)
+                        .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface.copy(alpha = 0.72f))
                         .border(1.dp, if (selected) palette.primary else palette.primary.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
                         .clickable { currentTab = tab }
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(icon, contentDescription = tab.label, tint = if (selected) palette.primary else palette.textMuted, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(tab.label, color = if (selected) palette.primary else palette.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Icon(icon, contentDescription = tab.label, tint = if (selected) palette.primary else palette.textMuted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.height(2.dp))
+                    Text(tab.label, color = if (selected) palette.primary else palette.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
-
-        if (showOfflineModels) { OfflineModelsSheet(palette = palette) { showOfflineModels = false }; return@Column }
         // Main Body
         Box(modifier = Modifier.weight(1f)) {
             when (currentTab) {
@@ -236,6 +224,7 @@ fun VisionDashboardScreen(
                     stepLogs = stepLogs,
                     skillsVersion = skillsVersion
                 )
+                VisionTab.MODELS -> OfflineModelsSheet(palette = palette) { currentTab = VisionTab.CORE }
                 VisionTab.BRAIN -> BrainVoiceTab(
                     context = context,
                     palette = palette,
